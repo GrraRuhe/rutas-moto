@@ -142,7 +142,7 @@ function onPos(p){
   me=[p.coords.latitude,p.coords.longitude];
   if(!meMk)meMk=L.marker(me,{icon:meIcon,zIndexOffset:1000}).addTo(map);else meMk.setLatLng(me);
   if(nav)follow(p);
-  else if(dest&&!trips.length&&!origin&&!route.busy){route.busy=1;route().finally(()=>route.busy=0)}
+  else if(dest&&!trips.length&&!origin&&!route.busy&&route.auto!==dest){route.busy=1;route.auto=dest;route().finally(()=>route.busy=0)}
 }
 let gpsErr=null,centerNext=false;
 function onErr(e){gpsErr=e;gpsUI('bad',e.code===1?'GPS bloqueado por el celular o Safari':e.code===3?'GPS: sin respuesta todavía, sigo intentando':'GPS no disponible');
