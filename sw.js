@@ -1,5 +1,5 @@
 // Guarda la app y las partes del mapa que ya viste, para usarlas sin conexión.
-const APP='rutasmoto-app-v2', TILES='rutasmoto-tiles-v1', MAX_TILES=4000;
+const APP='rutasmoto-app-v3', TILES='rutasmoto-tiles-v1', MAX_TILES=4000;
 const SHELL=['./','index.html','manifest.webmanifest','icon.svg',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];

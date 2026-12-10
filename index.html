@@ -57,6 +57,7 @@ button.ico{width:48px;padding:0;font-size:20px}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sheet,180px) + 70px);z-index:1100;background:#000d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;display:none}
 .pin{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px #000a}
 .me{width:20px;height:20px;border-radius:50%;background:#2f8cff;border:3px solid #fff;box-shadow:0 0 0 8px #2f8cff33}
+.gps{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut);margin-top:4px}.gps i{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none}.gps.ok i{background:var(--ok)}.gps.bad i{background:var(--bad)}.gps.bad{color:#ffb3ad}
 .offl{display:none;background:#5a3b12;color:#ffd58a;border-radius:10px;padding:6px 10px;font-size:13px;margin-top:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -84,6 +85,7 @@ button.ico{width:48px;padding:0;font-size:20px}
   <div id="sHead">
     <h1 id="title">Rutas en moto</h1>
     <div class="mut" id="sub">Busca un destino o toca el mapa para fijarlo. Tu ubicación será el punto de partida.</div>
+    <div class="gps" id="gps"><i></i><span id="gpsT">GPS: esperando señal…</span></div>
     <div class="offl" id="offl">Sin conexión: se muestra la última ruta guardada.</div>
   </div>
   <div class="chips" role="group" aria-label="Preferencias de ruta">
@@ -134,13 +136,16 @@ new ResizeObserver(sheetH).observe($('sheet'));
 $('grip').onclick=()=>{const s=$('steps');s.style.display=s.style.display==='none'?'':'none';sheetH()};
 
 // ---------- GPS ----------
+function gpsUI(cls,t){$('gps').className='gps '+cls;$('gpsT').textContent=t}
 function onPos(p){
+  gpsUI('ok','GPS activo (±'+Math.round(p.coords.accuracy)+' m)');
   me=[p.coords.latitude,p.coords.longitude];
   if(!meMk)meMk=L.marker(me,{icon:meIcon,zIndexOffset:1000}).addTo(map);else meMk.setLatLng(me);
   if(nav)follow(p);
+  else if(dest&&!trips.length&&!origin&&!route.busy){route.busy=1;route().finally(()=>route.busy=0)}
 }
 let gpsErr=null,centerNext=false;
-function onErr(e){gpsErr=e;
+function onErr(e){gpsErr=e;gpsUI('bad',e.code===1?'GPS bloqueado por el celular o Safari':e.code===3?'GPS: sin respuesta todavía, sigo intentando':'GPS no disponible');
   const t=e.code===1?'Ubicación bloqueada. En el iPhone: Ajustes > Privacidad y seguridad > Localización: actívala y en "Sitios web de Safari" elige "Mientras se usa". Luego recarga la página.'
     :e.code===3?'El GPS tarda en responder. Sal a un lugar abierto y vuelve a tocar ◎.'
     :'El celular no da la ubicación ('+(e.message||'sin señal')+'). Revisa que la Localización esté activada.';
@@ -149,6 +154,7 @@ function onErr(e){gpsErr=e;
 function startGPS(){if(!navigator.geolocation){toast('Este navegador no da ubicación.');return}
   if(!window.isSecureContext){toast('La ubicación solo funciona en una dirección https.');return}
   if(watch==null)watch=navigator.geolocation.watchPosition(p=>{gpsErr=null;onPos(p);if(centerNext){centerNext=false;map.setView(me,Math.max(map.getZoom(),16))}},onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000})}
+try{navigator.permissions?.query({name:'geolocation'}).then(r=>{if(r.state==='denied')gpsUI('bad','GPS bloqueado: actívalo en Ajustes del celular')}).catch(()=>{})}catch(e){}
 startGPS();
 $('bLoc').onclick=()=>{
   if(me){map.setView(me,Math.max(map.getZoom(),16));return}
@@ -205,6 +211,7 @@ opts.forEach(k=>$(k).onchange=()=>{save({opts:Object.fromEntries(opts.map(o=>[o,
 
 async function route(){
   const o=originPt();
+  if(o&&dest&&L.latLng(o).distanceTo(L.latLng(dest))<80){$('sub').textContent='El origen y el destino están en el mismo lugar. '+(me?'Elige un destino más lejos.':'Todavía no tengo tu GPS: toca ◎ o elige el origen en el mapa.');origin=null;return}
   if(!o){toast('Esperando tu ubicación GPS… o toca aquí abajo para elegir el origen en el mapa.',5000);$('sub').innerHTML='No tengo tu ubicación. <button id="bPick">Elegir origen en el mapa</button>';$('bPick').onclick=()=>{pickOrigin=true;toast('Toca el mapa donde empiezas')};return}
   $('title').textContent=st.destName||'Destino';$('sub').textContent='Calculando la ruta para moto…';$('offl').style.display='none';
   const body={locations:[{lat:o[0],lon:o[1],type:'break'},{lat:dest[0],lon:dest[1],type:'break'}],
@@ -251,7 +258,7 @@ function draw(){
   $('acts').hidden=false;sheetH();
 }
 function restore(){
-  const r=load().route;if(!r)return false;
+  const r=load().route;if(!r||!r.trips?.length||!(r.trips[0].km>0.05)){save({route:null});return false}
   trips=r.trips;dest=r.dest;st.destName=r.name;sel=0;draw();
   $('title').textContent=r.name||'Última ruta';
   $('offl').style.display=navigator.onLine?'none':'block';
@@ -291,7 +298,8 @@ function follow(p){
   if(k===t.man.length-1&&dm<30){say('Has llegado a tu destino');stopNav()}
 }
 async function startNav(){
-  if(!trips.length)return;nav=true;segIdx=0;offCount=0;startGPS();
+  if(!trips.length)return;
+  if(!me)toast('Aún no tengo tu GPS. La navegación empezará cuando llegue la señal.',6000);nav=true;segIdx=0;offCount=0;startGPS();
   $('nav').style.display='flex';$('bGo').textContent='■ Detener';$('steps').style.display='none';sheetH();
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   if(me)follow({coords:{accuracy:20}});else toast('Esperando señal GPS…');
