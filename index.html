@@ -23,6 +23,7 @@ button.pri{background:var(--acc);color:#16181b;font-weight:600}
 button.ico{width:48px;padding:0;font-size:20px}
 #top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 10px 0;z-index:1000;display:grid;gap:8px}
 .sbox{display:flex;gap:8px;background:var(--card);border-radius:14px;padding:6px;box-shadow:0 6px 24px #0008}
+.sbox.route{display:grid;gap:4px}.fld{display:flex;align-items:center;gap:8px}.fld+.fld{border-top:1px solid var(--line);padding-top:4px}.fld label{width:46px;font-size:13px;color:var(--mut);flex:none}.dot{width:12px;height:12px;border-radius:50%;border:2px solid #fff;flex:none;margin-left:6px}button.sm{width:44px;padding:0;background:transparent;font-size:20px}.fld.act{background:#ffffff0d;border-radius:10px}
 .sbox input{flex:1;font-size:16px;background:transparent;border:0;padding:0 8px;min-height:44px;outline:none}
 #res{background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 6px 24px #0008}
 #res button{display:block;width:100%;text-align:left;background:none;border-top:1px solid var(--line);border-radius:0;padding:10px 14px;line-height:1.3}
@@ -37,6 +38,7 @@ button.ico{width:48px;padding:0;font-size:20px}
 #grip{width:44px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 8px;border:0;padding:0;min-height:5px}
 #sheet h1{margin:0;font-size:28px;line-height:1.05}
 .mut{color:var(--mut);font-size:14px}
+[hidden]{display:none!important}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
 .chip{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-size:14px;white-space:nowrap}
@@ -54,7 +56,7 @@ button.ico{width:48px;padding:0;font-size:20px}
 #steps li.cur{background:#ffc40014}
 #steps .n{width:30px;height:30px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:16px}
 #steps .d{white-space:nowrap;color:var(--mut);font-size:14px;text-align:right}
-#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sheet,180px) + 70px);z-index:1100;background:#000d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;display:none}
+#msg{pointer-events:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sheet,180px) + 70px);z-index:1100;background:#000d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;display:none}
 .pin{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px #000a}
 .me{width:20px;height:20px;border-radius:50%;background:#2f8cff;border:3px solid #fff;box-shadow:0 0 0 8px #2f8cff33}
 .gps{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut);margin-top:4px}.gps i{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none}.gps.ok i{background:var(--ok)}.gps.bad i{background:var(--bad)}.gps.bad{color:#ffb3ad}
@@ -66,9 +68,9 @@ button.ico{width:48px;padding:0;font-size:20px}
 <div id="map" aria-label="Mapa"></div>
 
 <div id="top">
-  <form class="sbox" id="sform" role="search">
-    <input id="q" type="search" placeholder="¿A dónde vas? (ej. Baños, Tungurahua)" autocomplete="off" enterkeyhint="search" aria-label="Buscar destino">
-    <button class="pri" type="submit">Buscar</button>
+  <form class="sbox route" id="sform" role="search">
+    <div class="fld"><span class="dot" style="background:#3ccf7a"></span><label for="qFrom">Desde</label><input id="qFrom" type="search" placeholder="Mi ubicación (GPS)" autocomplete="off" enterkeyhint="search"><button type="button" class="ico sm" id="bMe" aria-label="Usar mi ubicación" title="Usar mi ubicación">◎</button></div>
+    <div class="fld"><span class="dot" style="background:#ff5a4f"></span><label for="q">Hasta</label><input id="q" type="search" placeholder="¿A dónde vas? (ej. Baños)" autocomplete="off" enterkeyhint="search"><button class="pri" type="submit">Buscar</button></div>
   </form>
   <div id="res" hidden></div>
   <div id="nav" role="status" aria-live="polite"><div class="dist big" id="nDist">–</div><div><div class="ins" id="nIns">Esperando GPS…</div><div id="nNext" style="font-size:14px;opacity:.8"></div></div></div>
@@ -84,7 +86,7 @@ button.ico{width:48px;padding:0;font-size:20px}
   <button id="grip" aria-label="Mostrar u ocultar detalles"></button>
   <div id="sHead">
     <h1 id="title">Rutas en moto</h1>
-    <div class="mut" id="sub">Busca un destino o toca el mapa para fijarlo. Tu ubicación será el punto de partida.</div>
+    <div class="mut" id="sub">Escribe en "Desde" y "Hasta", o toca el mapa. Si dejas "Desde" vacío, se usa tu ubicación GPS.</div>
     <div class="gps" id="gps"><i></i><span id="gpsT">GPS: esperando señal…</span></div>
     <div class="offl" id="offl">Sin conexión: se muestra la última ruta guardada.</div>
   </div>
@@ -166,30 +168,47 @@ $('bLoc').onclick=()=>{
 $('bFit').onclick=()=>{if(lines[sel])map.fitBounds(lines[sel].getBounds(),{padding:[40,40]})};
 
 // ---------- Búsqueda ----------
-$('sform').onsubmit=async e=>{
-  e.preventDefault();const q=$('q').value.trim();if(!q)return;
+let field='to';
+const fieldEl=f=>f==='from'?$('qFrom'):$('q');
+function setField(f){field=f;document.querySelectorAll('.fld').forEach((d,i)=>d.classList.toggle('act',(i===0)===(f==='from')))}
+$('qFrom').addEventListener('focus',()=>setField('from'));$('q').addEventListener('focus',()=>setField('to'));
+async function search(f){
+  const q=fieldEl(f).value.trim();if(!q){if(f==='from'){useGPS()}return}
+  setField(f);
   const r=$('res');r.hidden=false;r.innerHTML='<button disabled>Buscando…</button>';
   try{
     const c=me||[map.getCenter().lat,map.getCenter().lng];
     const u=`${NOMINATIM}?format=jsonv2&limit=6&accept-language=es&countrycodes=ec,co,pe&q=${encodeURIComponent(q)}&viewbox=${c[1]-3},${c[0]+3},${c[1]+3},${c[0]-3}`;
     const js=await (await fetch(u)).json();
     if(!js.length){r.innerHTML='<button disabled>No encontré ese lugar. Prueba con ciudad y provincia.</button>';return}
-    r.innerHTML=js.map((x,i)=>`<button data-i="${i}"><b>${esc(x.name||x.display_name.split(',')[0])}</b><br><small>${esc(x.display_name)}</small></button>`).join('');
-    r.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=js[b.dataset.i];r.hidden=true;$('q').blur();setDest([+x.lat,+x.lon],x.name||x.display_name.split(',')[0])});
-  }catch(err){r.innerHTML='<button disabled>Sin conexión: la búsqueda necesita internet. Puedes tocar el mapa para fijar el destino.</button>'}
-};
-$('q').addEventListener('input',()=>{if(!$('q').value)$('res').hidden=true});
+    r.innerHTML=`<button disabled><small>Elige ${f==='from'?'desde dónde sales':'a dónde vas'}:</small></button>`+js.map((x,i)=>`<button data-i="${i}"><b>${esc(x.name||x.display_name.split(',')[0])}</b><br><small>${esc(x.display_name)}</small></button>`).join('');
+    r.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const x=js[b.dataset.i];r.hidden=true;fieldEl(f).blur();const nm=x.name||x.display_name.split(',')[0];
+      if(f==='from')setOrigin([+x.lat,+x.lon],nm);else setDest([+x.lat,+x.lon],nm)});
+  }catch(err){r.innerHTML='<button disabled>Sin conexión: la búsqueda necesita internet. Puedes tocar el mapa para fijar el punto.</button>'}
+}
+$('sform').onsubmit=e=>{e.preventDefault();search(field)};
+$('qFrom').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search('from')}});
+['q','qFrom'].forEach(k=>$(k).addEventListener('input',()=>{if(!$(k).value)$('res').hidden=true}));
+function useGPS(){origin=null;st.fromName=null;$('qFrom').value='';if(fromMk){map.removeLayer(fromMk);fromMk=null}
+  startGPS();if(!me)toast('Usaré tu ubicación GPS en cuanto llegue la señal.',4000);setField('to');if(dest)route()}
+$('bMe').onclick=useGPS;
 
 // ---------- Destino / origen ----------
-let pickOrigin=false;
+let fromMk=null;
 map.on('click',e=>{
   if(nav)return;$('res').hidden=true;
   const p=[e.latlng.lat,e.latlng.lng];
-  if(pickOrigin){pickOrigin=false;origin=p;toast('Origen fijado');if(dest)route();return}
+  if(field==='from'){setOrigin(p,'Punto en el mapa');return}
   setDest(p,'Punto en el mapa');
 });
+function setOrigin(p,name){
+  origin=p;st.fromName=name;$('qFrom').value=name;
+  if(!fromMk)fromMk=L.marker(p,{icon:pin('#3ccf7a')}).addTo(map);else fromMk.setLatLng(p);
+  setField('to');
+  if(dest)route();else{map.setView(p,Math.max(map.getZoom(),12));toast('Ahora escribe o toca a dónde vas.')}
+}
 function setDest(p,name){
-  dest=p;st.destName=name;
+  dest=p;st.destName=name;$('q').value=name;
   if(!destMk)destMk=L.marker(p,{icon:pin('#ff5a4f')}).addTo(map);else destMk.setLatLng(p);
   route();
 }
@@ -212,7 +231,7 @@ opts.forEach(k=>$(k).onchange=()=>{save({opts:Object.fromEntries(opts.map(o=>[o,
 async function route(){
   const o=originPt();
   if(o&&dest&&L.latLng(o).distanceTo(L.latLng(dest))<80){$('sub').textContent='El origen y el destino están en el mismo lugar. '+(me?'Elige un destino más lejos.':'Todavía no tengo tu GPS: toca ◎ o elige el origen en el mapa.');origin=null;return}
-  if(!o){toast('Esperando tu ubicación GPS… o toca aquí abajo para elegir el origen en el mapa.',5000);$('sub').innerHTML='No tengo tu ubicación. <button id="bPick">Elegir origen en el mapa</button>';$('bPick').onclick=()=>{pickOrigin=true;toast('Toca el mapa donde empiezas')};return}
+  if(!o){$('title').textContent=st.destName||'Destino';$('sub').textContent='Falta desde dónde sales: todavía no tengo tu GPS. Escribe el origen en "Desde" o tócalo en el mapa.';setField('from');$('qFrom').focus();return}
   $('title').textContent=st.destName||'Destino';$('sub').textContent='Calculando la ruta para moto…';$('offl').style.display='none';
   const body={locations:[{lat:o[0],lon:o[1],type:'break'},{lat:dest[0],lon:dest[1],type:'break'}],
     costing:'motorcycle',costing_options:costing(),alternates:2,units:'kilometers',
@@ -222,7 +241,7 @@ async function route(){
     const js=await res.json();
     if(!js.trip)throw new Error(js.error||'Sin ruta');
     trips=[js.trip,...(js.alternates||[]).map(a=>a.trip)].map(pack);
-    sel=0;save({route:{o,dest,name:st.destName,trips,at:Date.now()}});
+    sel=0;save({route:{o,dest,name:st.destName,from:origin?st.fromName:null,trips,at:Date.now()}});
     draw();
   }catch(err){
     $('sub').textContent=navigator.onLine?('No encontré ruta: '+err.message):'Sin conexión: no puedo calcular una ruta nueva. Se mantiene la última guardada.';
@@ -259,15 +278,15 @@ function draw(){
 }
 function restore(){
   const r=load().route;if(!r||!r.trips?.length||!(r.trips[0].km>0.05)){save({route:null});return false}
-  trips=r.trips;dest=r.dest;st.destName=r.name;sel=0;draw();
+  trips=r.trips;dest=r.dest;st.destName=r.name;$('q').value=r.name||'';if(r.from){origin=r.o;st.fromName=r.from;$('qFrom').value=r.from;fromMk=L.marker(r.o,{icon:pin('#3ccf7a')}).addTo(map)}sel=0;draw();
   $('title').textContent=r.name||'Última ruta';
   $('offl').style.display=navigator.onLine?'none':'block';
   $('offl').textContent=(navigator.onLine?'Última ruta guardada':'Sin conexión: última ruta guardada')+' ('+new Date(r.at).toLocaleString('es-EC',{dateStyle:'short',timeStyle:'short'})+').';
   $('offl').style.display='block';return true;
 }
-$('bClear').onclick=()=>{stopNav();lines.forEach(l=>map.removeLayer(l));lines=[];trips=[];if(destMk)map.removeLayer(destMk);destMk=null;dest=null;origin=null;
+$('bClear').onclick=()=>{stopNav();lines.forEach(l=>map.removeLayer(l));lines=[];trips=[];if(destMk)map.removeLayer(destMk);destMk=null;dest=null;origin=null;if(fromMk)map.removeLayer(fromMk);fromMk=null;$('q').value='';$('qFrom').value='';setField('to');
   $('alts').innerHTML='';$('steps').innerHTML='';$('acts').hidden=true;$('offl').style.display='none';$('title').textContent='Rutas en moto';
-  $('sub').textContent='Busca un destino o toca el mapa para fijarlo.';save({route:null});sheetH()};
+  $('sub').textContent='Escribe desde dónde sales y a dónde vas, o toca el mapa.';save({route:null});sheetH()};
 
 // ---------- Navegación giro a giro ----------
 const R=6371000,rad=Math.PI/180;
@@ -295,7 +314,7 @@ function follow(p){
   document.querySelectorAll('#steps li.cur').forEach(e=>e.classList.remove('cur'));const li=$('m'+k);if(li){li.classList.add('cur');li.scrollIntoView({block:'nearest'})}
   if(dm<400&&dm>150)say('En '+(Math.round(dm/50)*50)+' metros, '+m.v);
   else if(dm<=80)say(m.v);
-  if(k===t.man.length-1&&dm<30){say('Has llegado a tu destino');stopNav()}
+  if(k===t.man.length-1&&dm<30&&dm>=0){say('Has llegado a tu destino');stopNav()}
 }
 async function startNav(){
   if(!trips.length)return;
