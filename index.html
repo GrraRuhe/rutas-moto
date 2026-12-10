@@ -148,7 +148,8 @@ function onPos(p){
 }
 let gpsErr=null,centerNext=false;
 function onErr(e){gpsErr=e;gpsUI('bad',e.code===1?'GPS bloqueado por el celular o Safari':e.code===3?'GPS: sin respuesta todavía, sigo intentando':'GPS no disponible');
-  const t=e.code===1?'Ubicación bloqueada. En el iPhone: Ajustes > Privacidad y seguridad > Localización: actívala y en "Sitios web de Safari" elige "Mientras se usa". Luego recarga la página.'
+  const ua=navigator.userAgent,ios=/iPhone|iPad/.test(ua),br=/CriOS/.test(ua)?'Chrome':/FxiOS/.test(ua)?'Firefox':/EdgiOS/.test(ua)?'Edge':null;
+  const t=e.code===1?(ios?(br?`Ubicación bloqueada. En el iPhone: Ajustes > Apps > ${br} > Ubicación: elige "Mientras se usa" y activa "Ubicación exacta". Luego cierra y abre la página.`:'Ubicación bloqueada. En el iPhone: Ajustes > Privacidad y seguridad > Localización: actívala y en "Sitios web de Safari" elige "Mientras se usa". Luego recarga la página.'):'Ubicación bloqueada. Permite la ubicación para este sitio en el navegador (candado junto a la dirección) y recarga.')
     :e.code===3?'El GPS tarda en responder. Sal a un lugar abierto y vuelve a tocar ◎.'
     :'El celular no da la ubicación ('+(e.message||'sin señal')+'). Revisa que la Localización esté activada.';
   toast(t,8000);
