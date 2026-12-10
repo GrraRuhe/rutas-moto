@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Rutas en moto",
+    "slug": "rutas-moto",
+    "scheme": "rutasmoto",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#16181b",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ec.rutasmoto.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Rutas en moto usa tu ubicación para calcular la ruta desde donde estás y guiarte giro a giro.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Rutas en moto usa tu ubicación para seguir guiándote con voz aunque la pantalla esté apagada.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "ec.rutasmoto.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#16181b",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Rutas en moto usa tu ubicación para calcular la ruta desde donde estás y guiarte giro a giro.",
+          "locationAlwaysAndWhenInUsePermission": "Rutas en moto usa tu ubicación para seguir guiándote con voz aunque la pantalla esté apagada.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "enableBackgroundPlayback": true
+        }
+      ],
+      "expo-build-properties"
+    ]
+  }
+}
