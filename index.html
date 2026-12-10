@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#16181b">
 <title>Rutas en moto</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
 <style>
@@ -15,7 +15,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
 h1,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.2px}
 #map{position:fixed;inset:0;background:#2a2d31}
-.leaflet-container{font:inherit;background:#2a2d31}
+.maplibregl-map{font:inherit}
 button,input{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:12px;padding:0 14px;background:var(--line);cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -56,6 +56,11 @@ button.ico{width:48px;padding:0;font-size:20px}
 #steps li.cur{background:#ffc40014}
 #steps .n{width:30px;height:30px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:16px}
 #steps .d{white-space:nowrap;color:var(--mut);font-size:14px;text-align:right}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.acts button{font-size:15px;padding:0 6px}
+#dl{margin-top:8px;font-size:14px}#dl .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}#dl .bar i{display:block;height:100%;background:var(--ok);width:0}
+.okb{background:#123a24;color:#9ff0c0;border-radius:10px;padding:6px 10px}
+.attr{font-size:11px;color:var(--mut);margin-top:8px}.attr a{color:inherit}
+button.link{background:none;min-height:32px;padding:0;color:var(--mut);text-decoration:underline;font-size:13px}
 #msg{pointer-events:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sheet,180px) + 70px);z-index:1100;background:#000d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;display:none}
 .pin{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px #000a}
 .me{width:20px;height:20px;border-radius:50%;background:#2f8cff;border:3px solid #fff;box-shadow:0 0 0 8px #2f8cff33}
@@ -98,14 +103,21 @@ button.ico{width:48px;padding:0;font-size:20px}
     <label class="chip"><input type="checkbox" id="oVoice" checked> Voz</label>
   </div>
   <div id="alts" class="alts"></div>
-  <div class="row" id="acts" hidden>
-    <button class="pri" id="bGo" style="flex:1">▶ Iniciar navegación</button>
-    <button id="bClear">Borrar</button>
+  <div id="acts" hidden>
+    <button class="pri" id="bGo" style="width:100%">▶ Iniciar navegación</button>
+    <div class="acts">
+      <button id="bDl">⤓ Sin internet</button>
+      <button id="bShare">Compartir</button>
+      <button id="bClear">Borrar</button>
+    </div>
+    <div id="dl"></div>
   </div>
-  <div id="steps"></div>
+  <button class="link" id="bSteps" hidden>Ver indicaciones giro a giro</button>
+  <div id="steps" hidden></div>
+  <div class="attr">Mapa <a href="https://openfreemap.org">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · Datos © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a> · Rutas Valhalla</div>
 </section>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
 <script>
 {
 const VALHALLA='https://valhalla1.openstreetmap.de/route';
@@ -120,29 +132,77 @@ let st=load();
 const opts=['oHwy','oDirt','oToll','oFerry','oVoice'];
 if(st.opts)opts.forEach(k=>{if(k in st.opts)$(k).checked=st.opts[k]});
 
-let map;
-if(!window.L){
-  document.body.insertAdjacentHTML('afterbegin','<p style="position:fixed;top:40%;left:0;right:0;text-align:center;z-index:2000">No se pudo cargar el mapa. Revisa tu conexión y vuelve a abrir la página.</p>');throw new Error('Leaflet no cargó');
+if(!window.maplibregl){
+  document.body.insertAdjacentHTML('afterbegin','<p style="position:fixed;top:40%;left:0;right:0;text-align:center;z-index:2000">No se pudo cargar el mapa. Revisa tu conexión y vuelve a abrir la página.</p>');throw new Error('MapLibre no cargó');
 }
-map=L.map('map',{zoomControl:false,attributionControl:true}).setView(st.view?.c||[-1.65,-78.65],st.view?.z||7);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-map.on('moveend',()=>save({view:{c:[map.getCenter().lat,map.getCenter().lng],z:map.getZoom()}}));
-
-const pin=c=>L.divIcon({className:'',html:`<div class="pin" style="background:${c}"></div>`,iconSize:[22,22],iconAnchor:[11,11]});
-const meIcon=L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]});
-let me=null,meMk=null,dest=null,destMk=null,origin=null,lines=[],trips=[],sel=0,nav=false,watch=null,wake=null,offCount=0,lastSpoken='';
+// ---------- Mapa (OpenFreeMap, guardado en el celular) ----------
+const OFM='https://tiles.openfreemap.org',MAPCACHE='rutasmoto-mapa-v1';
+let tileTpl=null,styleObj=null;
+const toOfm=u=>typeof u==='string'?u.replace(/^https:\/\/tiles\.openfreemap\.org/,'ofm://tiles.openfreemap.org'):u;
+async function cget(url,netFirst){
+  let c=null;try{c=await caches.open(MAPCACHE)}catch(e){}
+  if(c&&!netFirst){const h=await c.match(url);if(h)return h}
+  try{
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),netFirst?6000:20000);
+    const r=await fetch(url,{signal:ac.signal});clearTimeout(tm);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    if(c)await c.put(url,r.clone()).catch(()=>{});
+    return r;
+  }catch(e){if(c){const h=await c.match(url);if(h)return h}throw e}
+}
+maplibregl.addProtocol('ofm',async params=>{
+  const url=params.url.replace(/^ofm:\/\//,'https://');
+  const meta=/\/styles\/|\/planet\/?$/.test(url);
+  const r=await cget(url,meta);
+  if(params.type==='json'){const j=await r.json();if(j.tiles){tileTpl=j.tiles[0];j.tiles=j.tiles.map(toOfm)}return{data:j}}
+  return{data:await r.arrayBuffer()};
+});
+async function loadStyle(){
+  const s=await (await cget(OFM+'/styles/liberty',true)).json();
+  for(const k in s.sources){const src=s.sources[k];if(src.url)src.url=toOfm(src.url);if(src.tiles)src.tiles=src.tiles.map(toOfm)}
+  if(typeof s.sprite==='string')s.sprite=toOfm(s.sprite);else if(Array.isArray(s.sprite))s.sprite=s.sprite.map(x=>({...x,url:toOfm(x.url)}));
+  s.glyphs=toOfm(s.glyphs);styleObj=s;return s;
+}
+const ll=p=>[p[1],p[0]];
+const map=new maplibregl.Map({container:'map',attributionControl:false,
+  style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#2a2d31'}}]},
+  center:ll(st.view?.c||[-1.65,-78.65]),zoom:st.view?.z||6.5,maxPitch:60});
+loadStyle().then(s=>map.setStyle(s)).catch(()=>toast('No pude cargar el mapa: sin conexión y sin mapa guardado. La ruta guardada sigue disponible.',7000));
+map.on('style.load',()=>{routeLayers()});
+map.on('moveend',()=>{const c=map.getCenter();save({view:{c:[c.lat,c.lng],z:map.getZoom()}})});
+function mk(p,cls,color){const el=document.createElement('div');el.className=cls;if(color)el.style.background=color;return new maplibregl.Marker({element:el}).setLngLat(ll(p)).addTo(map)}
+const pin=c=>c;
+function setView(p,z){map.easeTo({center:ll(p),zoom:z,duration:700})}
+function fitPts(pts){if(!pts.length)return;let a=[180,90,-180,-90];for(const p of pts){a[0]=Math.min(a[0],p[1]);a[1]=Math.min(a[1],p[0]);a[2]=Math.max(a[2],p[1]);a[3]=Math.max(a[3],p[0])}
+  const top=$('top').offsetHeight+24,bot=$('sheet').offsetHeight+24,h=innerHeight;
+  map.fitBounds([[a[0],a[1]],[a[2],a[3]]],{padding:{top:Math.min(top,h*.3),bottom:Math.min(bot,h*.62),left:30,right:70},duration:600,bearing:0,pitch:0})}
+function dist(a,b){const R=6371000,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+let rtData={type:'FeatureCollection',features:[]};
+function routeLayers(){
+  if(!map.getSource('rt'))map.addSource('rt',{type:'geojson',data:rtData});
+  if(!map.getLayer('rt-alt'))map.addLayer({id:'rt-alt',type:'line',source:'rt',filter:['==',['get','sel'],0],layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#8a9099','line-width':6,'line-opacity':.85}});
+  if(!map.getLayer('rt-case'))map.addLayer({id:'rt-case',type:'line',source:'rt',filter:['==',['get','sel'],1],layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#16181b','line-width':11}});
+  if(!map.getLayer('rt-main'))map.addLayer({id:'rt-main',type:'line',source:'rt',filter:['==',['get','sel'],1],layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffc400','line-width':6}});
+}
+function setRoute(){
+  rtData={type:'FeatureCollection',features:trips.map((t,i)=>({type:'Feature',properties:{i,sel:i===sel?1:0},geometry:{type:'LineString',coordinates:t.shape.map(ll)}}))};
+  rtData.features.sort((a,b)=>a.properties.sel-b.properties.sel);
+  const src=map.getSource('rt');if(src)src.setData(rtData);
+}
+let me=null,meMk=null,dest=null,destMk=null,origin=null,trips=[],sel=0,nav=false,watch=null,wake=null,offCount=0,lastSpoken='';
 
 function toast(t,ms=3000){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',ms)}
 function sheetH(){document.documentElement.style.setProperty('--sheet',$('sheet').offsetHeight+'px')}
 new ResizeObserver(sheetH).observe($('sheet'));
-$('grip').onclick=()=>{const s=$('steps');s.style.display=s.style.display==='none'?'':'none';sheetH()};
+function toggleSteps(show){const s=$('steps');s.hidden=show===undefined?!s.hidden:!show;$('bSteps').textContent=s.hidden?'Ver indicaciones giro a giro ('+(trips[sel]?.man.length||0)+')':'Ocultar indicaciones';sheetH()}
+$('grip').onclick=()=>toggleSteps();$('bSteps').onclick=()=>toggleSteps();
 
 // ---------- GPS ----------
 function gpsUI(cls,t){$('gps').className='gps '+cls;$('gpsT').textContent=t}
 function onPos(p){
   gpsUI('ok','GPS activo (±'+Math.round(p.coords.accuracy)+' m)');
   me=[p.coords.latitude,p.coords.longitude];
-  if(!meMk)meMk=L.marker(me,{icon:meIcon,zIndexOffset:1000}).addTo(map);else meMk.setLatLng(me);
+  if(!meMk)meMk=mk(me,'me');else meMk.setLngLat(ll(me));
   if(nav)follow(p);
   else if(dest&&!trips.length&&!origin&&!route.busy&&route.auto!==dest){route.busy=1;route.auto=dest;route().finally(()=>route.busy=0)}
 }
@@ -156,17 +216,17 @@ function onErr(e){gpsErr=e;gpsUI('bad',e.code===1?'GPS bloqueado por el celular 
   if(e.code===1&&watch!=null){navigator.geolocation.clearWatch(watch);watch=null}}
 function startGPS(){if(!navigator.geolocation){toast('Este navegador no da ubicación.');return}
   if(!window.isSecureContext){toast('La ubicación solo funciona en una dirección https.');return}
-  if(watch==null)watch=navigator.geolocation.watchPosition(p=>{gpsErr=null;onPos(p);if(centerNext){centerNext=false;map.setView(me,Math.max(map.getZoom(),16))}},onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000})}
+  if(watch==null)watch=navigator.geolocation.watchPosition(p=>{gpsErr=null;onPos(p);if(centerNext){centerNext=false;setView(me,Math.max(map.getZoom(),15))}},onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000})}
 try{navigator.permissions?.query({name:'geolocation'}).then(r=>{if(r.state==='denied')gpsUI('bad','GPS bloqueado: actívalo en Ajustes del celular')}).catch(()=>{})}catch(e){}
 startGPS();
 $('bLoc').onclick=()=>{
-  if(me){map.setView(me,Math.max(map.getZoom(),16));return}
+  if(me){setView(me,Math.max(map.getZoom(),15));return}
   centerNext=true;toast('Buscando tu ubicación…',6000);
   if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
   // pedirla de nuevo desde el toque: iPhone a veces solo pregunta así
-  navigator.geolocation.getCurrentPosition(p=>{gpsErr=null;onPos(p);centerNext=false;map.setView(me,16)},onErr,{enableHighAccuracy:false,maximumAge:60000,timeout:15000});
+  navigator.geolocation.getCurrentPosition(p=>{gpsErr=null;onPos(p);centerNext=false;setView(me,15)},onErr,{enableHighAccuracy:false,maximumAge:60000,timeout:15000});
   startGPS()};
-$('bFit').onclick=()=>{if(lines[sel])map.fitBounds(lines[sel].getBounds(),{padding:[40,40]})};
+$('bFit').onclick=()=>{if(trips[sel])fitPts(trips[sel].shape)};
 
 // ---------- Búsqueda ----------
 let field='to';
@@ -190,7 +250,7 @@ async function search(f){
 $('sform').onsubmit=e=>{e.preventDefault();search(field)};
 $('qFrom').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search('from')}});
 ['q','qFrom'].forEach(k=>$(k).addEventListener('input',()=>{if(!$(k).value)$('res').hidden=true}));
-function useGPS(){origin=null;st.fromName=null;$('qFrom').value='';if(fromMk){map.removeLayer(fromMk);fromMk=null}
+function useGPS(){origin=null;st.fromName=null;$('qFrom').value='';if(fromMk){fromMk.remove();fromMk=null}
   startGPS();if(!me)toast('Usaré tu ubicación GPS en cuanto llegue la señal.',4000);setField('to');if(dest)route()}
 $('bMe').onclick=useGPS;
 
@@ -198,19 +258,21 @@ $('bMe').onclick=useGPS;
 let fromMk=null;
 map.on('click',e=>{
   if(nav)return;$('res').hidden=true;
-  const p=[e.latlng.lat,e.latlng.lng];
+  const hit=map.getLayer('rt-alt')?map.queryRenderedFeatures([[e.point.x-8,e.point.y-8],[e.point.x+8,e.point.y+8]],{layers:['rt-alt']}):[];
+  if(hit.length){sel=hit[0].properties.i;draw();return}
+  const p=[e.lngLat.lat,e.lngLat.lng];
   if(field==='from'){setOrigin(p,'Punto en el mapa');return}
   setDest(p,'Punto en el mapa');
 });
 function setOrigin(p,name){
   origin=p;st.fromName=name;$('qFrom').value=name;
-  if(!fromMk)fromMk=L.marker(p,{icon:pin('#3ccf7a')}).addTo(map);else fromMk.setLatLng(p);
+  if(!fromMk)fromMk=mk(p,'pin','#3ccf7a');else fromMk.setLngLat(ll(p));
   setField('to');
-  if(dest)route();else{map.setView(p,Math.max(map.getZoom(),12));toast('Ahora escribe o toca a dónde vas.')}
+  if(dest)route();else{setView(p,Math.max(map.getZoom(),11));toast('Ahora escribe o toca a dónde vas.')}
 }
 function setDest(p,name){
   dest=p;st.destName=name;$('q').value=name;
-  if(!destMk)destMk=L.marker(p,{icon:pin('#ff5a4f')}).addTo(map);else destMk.setLatLng(p);
+  if(!destMk)destMk=mk(p,'pin','#ff5a4f');else destMk.setLngLat(ll(p));
   route();
 }
 function originPt(){return origin||me}
@@ -231,7 +293,7 @@ opts.forEach(k=>$(k).onchange=()=>{save({opts:Object.fromEntries(opts.map(o=>[o,
 
 async function route(){
   const o=originPt();
-  if(o&&dest&&L.latLng(o).distanceTo(L.latLng(dest))<80){$('sub').textContent='El origen y el destino están en el mismo lugar. '+(me?'Elige un destino más lejos.':'Todavía no tengo tu GPS: toca ◎ o elige el origen en el mapa.');origin=null;return}
+  if(o&&dest&&dist(o,dest)<80){$('sub').textContent='El origen y el destino están en el mismo lugar. '+(me?'Elige un destino más lejos.':'Todavía no tengo tu GPS: toca ◎ o elige el origen en el mapa.');origin=null;return}
   if(!o){$('title').textContent=st.destName||'Destino';$('sub').textContent='Falta desde dónde sales: todavía no tengo tu GPS. Escribe el origen en "Desde" o tócalo en el mapa.';setField('from');$('qFrom').focus();return}
   $('title').textContent=st.destName||'Destino';$('sub').textContent='Calculando la ruta para moto…';$('offl').style.display='none';
   const body={locations:[{lat:o[0],lon:o[1],type:'break'},{lat:dest[0],lon:dest[1],type:'break'}],
@@ -261,13 +323,9 @@ const fmtT=s=>{const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?`${h}
 const icon=ty=>({1:'●',2:'●',3:'●',4:'⚑',5:'⚑',6:'⚑',7:'↑',8:'↑',9:'↗',10:'↱',11:'↳',12:'↶',13:'↶',14:'↲',15:'↰',16:'↖',17:'↑',18:'↗',19:'↖',20:'↗',21:'↖',22:'↑',23:'↗',24:'↖',25:'⇉',26:'⟳',27:'⟳',28:'⛴',29:'⛴',37:'↗',38:'↖'}[ty]||'↑');
 
 function draw(){
-  lines.forEach(l=>map.removeLayer(l));lines=[];
-  trips.forEach((t,i)=>{if(i!==sel)lines[i]=L.polyline(t.shape,{color:'#8a9099',weight:6,opacity:.8}).addTo(map).on('click',()=>{sel=i;draw()})});
-  const t=trips[sel];
-  lines[sel]=L.layerGroup([L.polyline(t.shape,{color:'#16181b',weight:10,opacity:.9}),L.polyline(t.shape,{color:'#ffc400',weight:6})]).addTo(map);
-  lines[sel].getBounds=()=>L.latLngBounds(t.shape);
-  if(!destMk)destMk=L.marker(dest,{icon:pin('#ff5a4f')}).addTo(map);
-  if(!nav)map.fitBounds(L.latLngBounds(t.shape),{padding:[60,60]});
+  const t=trips[sel];setRoute();
+  if(!destMk)destMk=mk(dest,'pin','#ff5a4f');else destMk.setLngLat(ll(dest));
+  dlStatus();
   $('sub').textContent=`${fmtD(t.km)} · ${fmtT(t.s)} aprox. en moto`;
   $('alts').innerHTML=trips.length>1?trips.map((x,i)=>`<button class="alt ${i===sel?'on':''}" data-i="${i}"><b>${fmtT(x.s)}</b><span class="mut">${fmtD(x.km)}${i?' · alternativa '+i:' · recomendada'}</span></button>`).join(''):'';
   $('alts').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;draw()});
@@ -275,18 +333,18 @@ function draw(){
   if(t.hwy)warn.push('Usa algún tramo de autopista');if(t.toll)warn.push('Tiene peaje');if(t.ferry)warn.push('Incluye gabarra');if(rough)warn.push(rough+' tramo(s) irregulares según el mapa');
   $('steps').innerHTML=(warn.length?`<div class="tags">${warn.map(w=>`<span class="tag w">${esc(w)}</span>`).join('')}</div>`:'<div class="tags"><span class="tag">Sin autopistas, peajes ni tramos irregulares según el mapa</span></div>')+
     '<ol>'+t.man.map((m,i)=>`<li id="m${i}"><span class="n">${icon(m.ty)}</span><div>${esc(m.t)}${m.st?`<div class="mut">${esc(m.st)}</div>`:''}${(m.rough||m.toll||m.gate||m.ferry||m.hwy)?`<div class="tags">${m.rough?'<span class="tag w">Vía irregular según el mapa</span>':''}${m.toll?'<span class="tag w">Peaje</span>':''}${m.gate?'<span class="tag w">Portón</span>':''}${m.ferry?'<span class="tag w">Gabarra</span>':''}${m.hwy?'<span class="tag">Autopista</span>':''}</div>`:''}</div><span class="d">${m.km?fmtD(m.km):''}</span></li>`).join('')+'</ol>';
-  $('acts').hidden=false;sheetH();
+  $('acts').hidden=false;$('bSteps').hidden=false;toggleSteps(!$('steps').hidden&&!nav);sheetH();if(!nav)fitPts(t.shape);
 }
 function restore(){
   const r=load().route;if(!r||!r.trips?.length||!(r.trips[0].km>0.05)){save({route:null});return false}
-  trips=r.trips;dest=r.dest;st.destName=r.name;$('q').value=r.name||'';if(r.from){origin=r.o;st.fromName=r.from;$('qFrom').value=r.from;fromMk=L.marker(r.o,{icon:pin('#3ccf7a')}).addTo(map)}sel=0;draw();
+  trips=r.trips;dest=r.dest;st.destName=r.name;$('q').value=r.name||'';if(r.from){origin=r.o;st.fromName=r.from;$('qFrom').value=r.from;if(fromMk)fromMk.remove();fromMk=mk(r.o,'pin','#3ccf7a')}sel=0;draw();
   $('title').textContent=r.name||'Última ruta';
   $('offl').style.display=navigator.onLine?'none':'block';
   $('offl').textContent=(navigator.onLine?'Última ruta guardada':'Sin conexión: última ruta guardada')+' ('+new Date(r.at).toLocaleString('es-EC',{dateStyle:'short',timeStyle:'short'})+').';
   $('offl').style.display='block';return true;
 }
-$('bClear').onclick=()=>{stopNav();lines.forEach(l=>map.removeLayer(l));lines=[];trips=[];if(destMk)map.removeLayer(destMk);destMk=null;dest=null;origin=null;if(fromMk)map.removeLayer(fromMk);fromMk=null;$('q').value='';$('qFrom').value='';setField('to');
-  $('alts').innerHTML='';$('steps').innerHTML='';$('acts').hidden=true;$('offl').style.display='none';$('title').textContent='Rutas en moto';
+$('bClear').onclick=()=>{stopNav();trips=[];setRoute();if(destMk)destMk.remove();destMk=null;dest=null;origin=null;if(fromMk)fromMk.remove();fromMk=null;$('dl').innerHTML='';$('q').value='';$('qFrom').value='';setField('to');
+  $('alts').innerHTML='';$('steps').innerHTML='';$('steps').hidden=true;$('bSteps').hidden=true;$('acts').hidden=true;$('offl').style.display='none';$('title').textContent='Rutas en moto';
   $('sub').textContent='Escribe desde dónde sales y a dónde vas, o toca el mapa.';save({route:null});sheetH()};
 
 // ---------- Navegación giro a giro ----------
@@ -303,7 +361,8 @@ function say(t){if(!$('oVoice').checked||!window.speechSynthesis||t===lastSpoken
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=1;speechSynthesis.speak(u)}catch(e){}}
 function follow(p){
   const t=trips[sel];if(!t)return;
-  const pos=me;map.setView(pos,Math.max(map.getZoom(),16),{animate:true});
+  const pos=me,hd=p.coords.heading,sp=p.coords.speed;
+  map.easeTo({center:ll(pos),zoom:Math.max(map.getZoom(),16),pitch:45,bearing:(hd!=null&&!isNaN(hd)&&sp>2)?hd:map.getBearing(),duration:900,padding:{top:$('top').offsetHeight,bottom:$('sheet').offsetHeight}});
   const [i,d]=nearest(pos,t.shape,segIdx);segIdx=i;
   const box=$('nav');
   if(d>(p.coords.accuracy||20)+50){offCount++;if(offCount>=3){box.classList.add('off');$('nIns').textContent='Fuera de la ruta';$('nNext').textContent=navigator.onLine?'Recalculando…':'Sin conexión: regresa a la línea amarilla';$('nDist').textContent=Math.round(d)+' m';
@@ -320,20 +379,88 @@ function follow(p){
 async function startNav(){
   if(!trips.length)return;
   if(!me)toast('Aún no tengo tu GPS. La navegación empezará cuando llegue la señal.',6000);nav=true;segIdx=0;offCount=0;startGPS();
-  $('nav').style.display='flex';$('bGo').textContent='■ Detener';$('steps').style.display='none';sheetH();
+  $('nav').style.display='flex';$('bGo').textContent='■ Detener';toggleSteps(false);
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   if(me)follow({coords:{accuracy:20}});else toast('Esperando señal GPS…');
   say('Iniciando ruta hacia '+(st.destName||'tu destino'));
 }
-function stopNav(){nav=false;$('nav').style.display='none';$('bGo').textContent='▶ Iniciar navegación';$('steps').style.display='';try{wake?.release()}catch(e){}wake=null;sheetH()}
+function stopNav(){if(nav)map.easeTo({pitch:0,bearing:0,padding:{top:0,bottom:0},duration:600});nav=false;$('nav').style.display='none';$('bGo').textContent='▶ Iniciar navegación';try{wake?.release()}catch(e){}wake=null;sheetH()}
 $('bGo').onclick=()=>nav?stopNav():startNav();
 document.addEventListener('visibilitychange',async()=>{if(nav&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
+
+// ---------- Descargar ruta para usar sin internet ----------
+const lon2x=(lon,z)=>(lon+180)/360*2**z;
+const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z};
+function corridor(shape){
+  const pts=[];for(let i=0;i<shape.length;i++){const a=shape[i];pts.push(a);const b=shape[i+1];if(!b)break;
+    const n=Math.floor(dist(a,b)/500);for(let k=1;k<n;k++)pts.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
+  const set=new Set();
+  for(let z=5;z<=14;z++){for(const p of pts){const fx=lon2x(p[1],z),fy=lat2y(p[0],z),x=Math.floor(fx),y=Math.floor(fy);
+    set.add(z+'/'+x+'/'+y);
+    if(z>=11){const ex=fx-x,ey=fy-y,dx=ex<.3?-1:ex>.7?1:0,dy=ey<.3?-1:ey>.7?1:0;
+      if(dx)set.add(z+'/'+(x+dx)+'/'+y);if(dy)set.add(z+'/'+x+'/'+(y+dy));if(dx&&dy)set.add(z+'/'+(x+dx)+'/'+(y+dy))}}}
+  return[...set];
+}
+function routeKey(t){const a=t.shape[0],b=t.shape[t.shape.length-1];return[a,b].map(p=>p[0].toFixed(3)+','+p[1].toFixed(3)).join(';')+';'+Math.round(t.km)}
+function dlStatus(){
+  const t=trips[sel];if(!t){$('dl').innerHTML='';return}
+  const d=(load().offline||{})[routeKey(t)];
+  $('dl').innerHTML=d?`<div class="okb">✓ Mapa de esta ruta guardado para usar sin internet (${d.mb} MB, ${new Date(d.at).toLocaleDateString('es-EC')}).</div>`:'';
+  $('bDl').textContent=d?'✓ Guardada':'⤓ Sin internet';
+}
+let dlBusy=false;
+$('bDl').onclick=async()=>{
+  const t=trips[sel];if(!t||dlBusy)return;
+  if(!navigator.onLine){toast('Necesitas internet para descargar el mapa.');return}
+  if(!window.caches){toast('Este navegador no permite guardar mapas.');return}
+  dlBusy=true;$('bDl').disabled=true;
+  try{
+    try{await navigator.storage?.persist?.()}catch(e){}
+    if(!tileTpl){const j=await (await cget(OFM+'/planet',true)).json();tileTpl=j.tiles[0]}
+    const urls=corridor(t.shape).map(k=>{const[z,x,y]=k.split('/');return tileTpl.replace('{z}',z).replace('{x}',x).replace('{y}',y)});
+    const sty=styleObj||await loadStyle();
+    const g=String(sty.glyphs||'').replace(/^ofm:\/\//,'https://'),stacks=new Set();
+    for(const l of sty.layers||[]){const f=l.layout?.['text-font'];if(Array.isArray(f)&&f.every(x=>typeof x==='string'))stacks.add(f.join(','))}
+    if(g)for(const st of stacks)for(const r of ['0-255','256-511','8192-8447'])urls.push(g.replace('{fontstack}',st).replace('{range}',r));
+    const sp=typeof sty.sprite==='string'?[sty.sprite]:Array.isArray(sty.sprite)?sty.sprite.map(x=>x.url):[];
+    for(const b of sp){const h=b.replace(/^ofm:\/\//,'https://');for(const e of ['.json','.png','@2x.json','@2x.png'])urls.push(h+e)}
+    let done=0,fail=0,bytes=0,i=0;
+    const ui=()=>{$('dl').innerHTML=`Guardando mapa de la ruta: ${done+fail} de ${urls.length} partes · ${(bytes/1048576).toFixed(1)} MB<div class="bar"><i style="width:${Math.round((done+fail)/urls.length*100)}%"></i></div>`};ui();
+    async function worker(){while(i<urls.length){const u=urls[i++];
+      for(let a=0;a<2;a++){try{const r=await cget(u,false);const b=await r.clone().arrayBuffer();bytes+=b.byteLength;done++;break}catch(e){if(a)fail++}}
+      if((done+fail)%10===0)ui()}}
+    await Promise.all(Array.from({length:6},worker));ui();
+    if(fail>urls.length*0.05){$('dl').innerHTML=`No se guardaron ${fail} partes del mapa (señal débil). Toca "Sin internet" otra vez para completar.`}
+    else{const off=load().offline||{};off[routeKey(t)]={at:Date.now(),mb:(bytes/1048576).toFixed(1)};save({offline:off});dlStatus();toast('Listo: esta ruta funciona sin internet.',5000)}
+  }catch(e){$('dl').textContent='No pude descargar el mapa: '+e.message}
+  dlBusy=false;$('bDl').disabled=false;
+};
+
+// ---------- Compartir ----------
+function shareURL(){
+  const u=new URL(location.origin+location.pathname),o=originPt(),f=p=>p[0].toFixed(5)+','+p[1].toFixed(5);
+  if(o){u.searchParams.set('de',f(o));if(origin&&st.fromName)u.searchParams.set('dn',st.fromName)}
+  u.searchParams.set('a',f(dest));if(st.destName)u.searchParams.set('an',st.destName);return u.href}
+$('bShare').onclick=async()=>{
+  const t=trips[sel];if(!t||!dest)return;const url=shareURL();
+  let text=`Mi ruta en moto hacia ${st.destName||'mi destino'}: ${fmtD(t.km)}, ${fmtT(t.s)} aprox.`;
+  if(me)text+=`\nEstoy aquí: https://maps.google.com/?q=${me[0].toFixed(5)},${me[1].toFixed(5)}`;
+  try{if(navigator.share){await navigator.share({title:'Ruta en moto',text,url});return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(text+'\n'+url);toast('Enlace copiado. Pégalo en WhatsApp o donde quieras.',4000)}catch(e){toast(url,10000)}
+};
+function fromLink(){
+  const q=new URLSearchParams(location.search),pa=k=>{const v=(q.get(k)||'').split(',').map(Number);return v.length===2&&v.every(isFinite)?v:null};
+  const a=pa('a');if(!a)return false;const d=pa('de');
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  if(d){origin=d;st.fromName=q.get('dn')||'Punto compartido';$('qFrom').value=st.fromName;fromMk=mk(d,'pin','#3ccf7a')}
+  setDest(a,q.get('an')||'Destino compartido');toast('Ruta compartida. Toca ◎ en "Desde" si quieres salir desde tu ubicación.',6000);return true;
+}
 
 // ---------- Sin conexión ----------
 window.addEventListener('offline',()=>{toast('Sin conexión. La ruta guardada y el GPS siguen funcionando.',4000)});
 window.addEventListener('online',()=>{$('offl').style.display='none';toast('Conexión recuperada')});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(st.route)restore();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!fromLink()&&st.route)restore();
 sheetH();
 }
 </script>
