@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16181b">
+<title>Rutas en moto</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{--bg:#16181b;--card:#202327;--line:#30343a;--ink:#f2f2ee;--mut:#a3a8ae;--acc:#ffc400;--ok:#3ccf7a;--bad:#ff5a4f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+h1,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.2px}
+#map{position:fixed;inset:0;background:#2a2d31}
+.leaflet-container{font:inherit;background:#2a2d31}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;padding:0 14px;background:var(--line);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#16181b;font-weight:600}
+button.ico{width:48px;padding:0;font-size:20px}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 10px 0;z-index:1000;display:grid;gap:8px}
+.sbox{display:flex;gap:8px;background:var(--card);border-radius:14px;padding:6px;box-shadow:0 6px 24px #0008}
+.sbox input{flex:1;font-size:16px;background:transparent;border:0;padding:0 8px;min-height:44px;outline:none}
+#res{background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 6px 24px #0008}
+#res button{display:block;width:100%;text-align:left;background:none;border-top:1px solid var(--line);border-radius:0;padding:10px 14px;line-height:1.3}
+#res small{color:var(--mut)}
+#nav{display:none;background:var(--acc);color:#16181b;border-radius:16px;padding:12px 14px;box-shadow:0 6px 24px #0008;gap:12px;align-items:center}
+#nav .dist{font-size:40px;line-height:1;white-space:nowrap}
+#nav .ins{font-weight:600;font-size:18px;line-height:1.2}
+#nav.off{background:var(--bad);color:#fff}
+#fabs{position:fixed;right:10px;bottom:calc(var(--sheet,180px) + 12px);z-index:1000;display:grid;gap:8px}
+#fabs button{background:var(--card);box-shadow:0 4px 16px #0008}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #0009;padding:8px 14px calc(env(safe-area-inset-bottom) + 12px);max-height:62vh;display:flex;flex-direction:column}
+#grip{width:44px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 8px;border:0;padding:0;min-height:5px}
+#sheet h1{margin:0;font-size:28px;line-height:1.05}
+.mut{color:var(--mut);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.chip{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-size:14px;white-space:nowrap}
+.chip input{accent-color:var(--acc);width:18px;height:18px}
+.alts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:6px 0}
+.alt{background:var(--card);border:2px solid transparent;border-radius:12px;padding:8px 10px;text-align:left;min-height:56px}
+.alt.on{border-color:var(--acc)}
+.alt b{font-family:"Barlow Condensed";font-size:22px;display:block;line-height:1.1}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--line);white-space:nowrap}
+.tag.w{background:#5a3b12;color:#ffd58a}
+#steps{overflow-y:auto;margin:6px -14px 0;padding:0 14px;flex:1;overscroll-behavior:contain}
+#steps ol{list-style:none;margin:0;padding:0}
+#steps li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
+#steps li.cur{background:#ffc40014}
+#steps .n{width:30px;height:30px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:16px}
+#steps .d{white-space:nowrap;color:var(--mut);font-size:14px;text-align:right}
+#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sheet,180px) + 70px);z-index:1100;background:#000d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;display:none}
+.pin{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px #000a}
+.me{width:20px;height:20px;border-radius:50%;background:#2f8cff;border:3px solid #fff;box-shadow:0 0 0 8px #2f8cff33}
+.offl{display:none;background:#5a3b12;color:#ffd58a;border-radius:10px;padding:6px 10px;font-size:13px;margin-top:6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Mapa"></div>
+
+<div id="top">
+  <form class="sbox" id="sform" role="search">
+    <input id="q" type="search" placeholder="¿A dónde vas? (ej. Baños, Tungurahua)" autocomplete="off" enterkeyhint="search" aria-label="Buscar destino">
+    <button class="pri" type="submit">Buscar</button>
+  </form>
+  <div id="res" hidden></div>
+  <div id="nav" role="status" aria-live="polite"><div class="dist big" id="nDist">–</div><div><div class="ins" id="nIns">Esperando GPS…</div><div id="nNext" style="font-size:14px;opacity:.8"></div></div></div>
+</div>
+
+<div id="fabs">
+  <button class="ico" id="bLoc" title="Mi ubicación" aria-label="Centrar en mi ubicación">◎</button>
+  <button class="ico" id="bFit" title="Ver toda la ruta" aria-label="Ver toda la ruta">⤢</button>
+</div>
+<div id="msg" role="status"></div>
+
+<section id="sheet" aria-label="Ruta">
+  <button id="grip" aria-label="Mostrar u ocultar detalles"></button>
+  <div id="sHead">
+    <h1 id="title">Rutas en moto</h1>
+    <div class="mut" id="sub">Busca un destino o toca el mapa para fijarlo. Tu ubicación será el punto de partida.</div>
+    <div class="offl" id="offl">Sin conexión: se muestra la última ruta guardada.</div>
+  </div>
+  <div class="chips" role="group" aria-label="Preferencias de ruta">
+    <label class="chip"><input type="checkbox" id="oHwy" checked> Evitar autopistas</label>
+    <label class="chip"><input type="checkbox" id="oDirt" checked> Evitar tierra/lastre</label>
+    <label class="chip"><input type="checkbox" id="oToll"> Evitar peajes</label>
+    <label class="chip"><input type="checkbox" id="oFerry" checked> Evitar gabarras</label>
+    <label class="chip"><input type="checkbox" id="oVoice" checked> Voz</label>
+  </div>
+  <div id="alts" class="alts"></div>
+  <div class="row" id="acts" hidden>
+    <button class="pri" id="bGo" style="flex:1">▶ Iniciar navegación</button>
+    <button id="bClear">Borrar</button>
+  </div>
+  <div id="steps"></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const VALHALLA='https://valhalla1.openstreetmap.de/route';
+const NOMINATIM='https://nominatim.openstreetmap.org/search';
+const KEY='rutasmoto.v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}};
+const save=o=>{try{localStorage.setItem(KEY,JSON.stringify(Object.assign(load(),o)))}catch(e){}};
+
+let st=load();
+const opts=['oHwy','oDirt','oToll','oFerry','oVoice'];
+if(st.opts)opts.forEach(k=>{if(k in st.opts)$(k).checked=st.opts[k]});
+
+let map;
+if(!window.L){
+  document.body.insertAdjacentHTML('afterbegin','<p style="position:fixed;top:40%;left:0;right:0;text-align:center;z-index:2000">No se pudo cargar el mapa. Revisa tu conexión y vuelve a abrir la página.</p>');throw new Error('Leaflet no cargó');
+}
+map=L.map('map',{zoomControl:false,attributionControl:true}).setView(st.view?.c||[-1.65,-78.65],st.view?.z||7);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+map.on('moveend',()=>save({view:{c:[map.getCenter().lat,map.getCenter().lng],z:map.getZoom()}}));
+
+const pin=c=>L.divIcon({className:'',html:`<div class="pin" style="background:${c}"></div>`,iconSize:[22,22],iconAnchor:[11,11]});
+const meIcon=L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]});
+let me=null,meMk=null,dest=null,destMk=null,origin=null,lines=[],trips=[],sel=0,nav=false,watch=null,wake=null,offCount=0,lastSpoken='';
+
+function toast(t,ms=3000){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',ms)}
+function sheetH(){document.documentElement.style.setProperty('--sheet',$('sheet').offsetHeight+'px')}
+new ResizeObserver(sheetH).observe($('sheet'));
+$('grip').onclick=()=>{const s=$('steps');s.style.display=s.style.display==='none'?'':'none';sheetH()};
+
+// ---------- GPS ----------
+function onPos(p){
+  me=[p.coords.latitude,p.coords.longitude];
+  if(!meMk)meMk=L.marker(me,{icon:meIcon,zIndexOffset:1000}).addTo(map);else meMk.setLatLng(me);
+  if(nav)follow(p);
+}
+function onErr(e){toast(e.code===1?'Permiso de ubicación negado. Actívalo en el navegador o toca el mapa para elegir el origen.':'No se obtiene señal GPS todavía.',5000)}
+function startGPS(){if(!navigator.geolocation){toast('Este navegador no da ubicación.');return}
+  if(watch==null)watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}
+startGPS();
+$('bLoc').onclick=()=>{startGPS();if(me)map.setView(me,Math.max(map.getZoom(),15));else toast('Buscando tu ubicación…')};
+$('bFit').onclick=()=>{if(lines[sel])map.fitBounds(lines[sel].getBounds(),{padding:[40,40]})};
+
+// ---------- Búsqueda ----------
+$('sform').onsubmit=async e=>{
+  e.preventDefault();const q=$('q').value.trim();if(!q)return;
+  const r=$('res');r.hidden=false;r.innerHTML='<button disabled>Buscando…</button>';
+  try{
+    const c=me||[map.getCenter().lat,map.getCenter().lng];
+    const u=`${NOMINATIM}?format=jsonv2&limit=6&accept-language=es&countrycodes=ec,co,pe&q=${encodeURIComponent(q)}&viewbox=${c[1]-3},${c[0]+3},${c[1]+3},${c[0]-3}`;
+    const js=await (await fetch(u)).json();
+    if(!js.length){r.innerHTML='<button disabled>No encontré ese lugar. Prueba con ciudad y provincia.</button>';return}
+    r.innerHTML=js.map((x,i)=>`<button data-i="${i}"><b>${esc(x.name||x.display_name.split(',')[0])}</b><br><small>${esc(x.display_name)}</small></button>`).join('');
+    r.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=js[b.dataset.i];r.hidden=true;$('q').blur();setDest([+x.lat,+x.lon],x.name||x.display_name.split(',')[0])});
+  }catch(err){r.innerHTML='<button disabled>Sin conexión: la búsqueda necesita internet. Puedes tocar el mapa para fijar el destino.</button>'}
+};
+$('q').addEventListener('input',()=>{if(!$('q').value)$('res').hidden=true});
+
+// ---------- Destino / origen ----------
+let pickOrigin=false;
+map.on('click',e=>{
+  if(nav)return;$('res').hidden=true;
+  const p=[e.latlng.lat,e.latlng.lng];
+  if(pickOrigin){pickOrigin=false;origin=p;toast('Origen fijado');if(dest)route();return}
+  setDest(p,'Punto en el mapa');
+});
+function setDest(p,name){
+  dest=p;st.destName=name;
+  if(!destMk)destMk=L.marker(p,{icon:pin('#ff5a4f')}).addTo(map);else destMk.setLatLng(p);
+  route();
+}
+function originPt(){return origin||me}
+
+// ---------- Rutas (Valhalla, perfil moto) ----------
+function decode(str,prec=6){let i=0,lat=0,lng=0,out=[],f=Math.pow(10,prec);
+  while(i<str.length){for(const k of [0,1]){let b,s=0,r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32);const d=(r&1)?~(r>>1):(r>>1);if(k)lng+=d;else lat+=d}out.push([lat/f,lng/f])}
+  return out}
+function costing(){return{motorcycle:{
+  use_highways:$('oHwy').checked?0.3:0.8,
+  use_trails:$('oDirt').checked?0.0:0.4,
+  exclude_unpaved:$('oDirt').checked,
+  use_tolls:$('oToll').checked?0.0:0.5,
+  use_ferry:$('oFerry').checked?0.0:0.5,
+  use_living_streets:0.2,
+  shortest:false}}}
+opts.forEach(k=>$(k).onchange=()=>{save({opts:Object.fromEntries(opts.map(o=>[o,$(o).checked]))});if(k!=='oVoice'&&dest&&!nav)route()});
+
+async function route(){
+  const o=originPt();
+  if(!o){toast('Esperando tu ubicación GPS… o toca aquí abajo para elegir el origen en el mapa.',5000);$('sub').innerHTML='No tengo tu ubicación. <button id="bPick">Elegir origen en el mapa</button>';$('bPick').onclick=()=>{pickOrigin=true;toast('Toca el mapa donde empiezas')};return}
+  $('title').textContent=st.destName||'Destino';$('sub').textContent='Calculando la ruta para moto…';$('offl').style.display='none';
+  const body={locations:[{lat:o[0],lon:o[1],type:'break'},{lat:dest[0],lon:dest[1],type:'break'}],
+    costing:'motorcycle',costing_options:costing(),alternates:2,units:'kilometers',
+    directions_options:{units:'kilometers',language:'es-ES'}};
+  try{
+    const res=await fetch(VALHALLA+'?json='+encodeURIComponent(JSON.stringify(body)));
+    const js=await res.json();
+    if(!js.trip)throw new Error(js.error||'Sin ruta');
+    trips=[js.trip,...(js.alternates||[]).map(a=>a.trip)].map(pack);
+    sel=0;save({route:{o,dest,name:st.destName,trips,at:Date.now()}});
+    draw();
+  }catch(err){
+    $('sub').textContent=navigator.onLine?('No encontré ruta: '+err.message):'Sin conexión: no puedo calcular una ruta nueva. Se mantiene la última guardada.';
+    if(!navigator.onLine)restore();
+  }
+}
+function pack(t){ // guarda solo lo necesario para usar sin conexión
+  const leg=t.legs[0],shape=decode(leg.shape);
+  return{km:t.summary.length,s:t.summary.time,hwy:t.summary.has_highway,toll:t.summary.has_toll,ferry:t.summary.has_ferry,
+    shape:shape.map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)]),
+    man:leg.maneuvers.map(m=>({t:m.instruction,v:m.verbal_pre_transition_instruction||m.instruction,km:m.length,s:m.time,i:m.begin_shape_index,ty:m.type,
+      st:(m.street_names||[]).join(', '),rough:!!m.rough,toll:!!m.toll,gate:!!m.gate,ferry:!!m.ferry,hwy:!!m.highway}))}}
+
+const fmtD=km=>km<1?Math.round(km*1000/10)*10+' m':(km<10?km.toFixed(1):Math.round(km))+' km';
+const fmtT=s=>{const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?`${h} h ${m} min`:`${m} min`};
+const icon=ty=>({1:'●',2:'●',3:'●',4:'⚑',5:'⚑',6:'⚑',7:'↑',8:'↑',9:'↗',10:'↱',11:'↳',12:'↶',13:'↶',14:'↲',15:'↰',16:'↖',17:'↑',18:'↗',19:'↖',20:'↗',21:'↖',22:'↑',23:'↗',24:'↖',25:'⇉',26:'⟳',27:'⟳',28:'⛴',29:'⛴',37:'↗',38:'↖'}[ty]||'↑');
+
+function draw(){
+  lines.forEach(l=>map.removeLayer(l));lines=[];
+  trips.forEach((t,i)=>{if(i!==sel)lines[i]=L.polyline(t.shape,{color:'#8a9099',weight:6,opacity:.8}).addTo(map).on('click',()=>{sel=i;draw()})});
+  const t=trips[sel];
+  lines[sel]=L.layerGroup([L.polyline(t.shape,{color:'#16181b',weight:10,opacity:.9}),L.polyline(t.shape,{color:'#ffc400',weight:6})]).addTo(map);
+  lines[sel].getBounds=()=>L.latLngBounds(t.shape);
+  if(!destMk)destMk=L.marker(dest,{icon:pin('#ff5a4f')}).addTo(map);
+  if(!nav)map.fitBounds(L.latLngBounds(t.shape),{padding:[60,60]});
+  $('sub').textContent=`${fmtD(t.km)} · ${fmtT(t.s)} aprox. en moto`;
+  $('alts').innerHTML=trips.length>1?trips.map((x,i)=>`<button class="alt ${i===sel?'on':''}" data-i="${i}"><b>${fmtT(x.s)}</b><span class="mut">${fmtD(x.km)}${i?' · alternativa '+i:' · recomendada'}</span></button>`).join(''):'';
+  $('alts').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;draw()});
+  const warn=[];const rough=t.man.filter(m=>m.rough).length;
+  if(t.hwy)warn.push('Usa algún tramo de autopista');if(t.toll)warn.push('Tiene peaje');if(t.ferry)warn.push('Incluye gabarra');if(rough)warn.push(rough+' tramo(s) irregulares según el mapa');
+  $('steps').innerHTML=(warn.length?`<div class="tags">${warn.map(w=>`<span class="tag w">${esc(w)}</span>`).join('')}</div>`:'<div class="tags"><span class="tag">Sin autopistas, peajes ni tramos irregulares según el mapa</span></div>')+
+    '<ol>'+t.man.map((m,i)=>`<li id="m${i}"><span class="n">${icon(m.ty)}</span><div>${esc(m.t)}${m.st?`<div class="mut">${esc(m.st)}</div>`:''}${(m.rough||m.toll||m.gate||m.ferry||m.hwy)?`<div class="tags">${m.rough?'<span class="tag w">Vía irregular según el mapa</span>':''}${m.toll?'<span class="tag w">Peaje</span>':''}${m.gate?'<span class="tag w">Portón</span>':''}${m.ferry?'<span class="tag w">Gabarra</span>':''}${m.hwy?'<span class="tag">Autopista</span>':''}</div>`:''}</div><span class="d">${m.km?fmtD(m.km):''}</span></li>`).join('')+'</ol>';
+  $('acts').hidden=false;sheetH();
+}
+function restore(){
+  const r=load().route;if(!r)return false;
+  trips=r.trips;dest=r.dest;st.destName=r.name;sel=0;draw();
+  $('title').textContent=r.name||'Última ruta';
+  $('offl').style.display=navigator.onLine?'none':'block';
+  $('offl').textContent=(navigator.onLine?'Última ruta guardada':'Sin conexión: última ruta guardada')+' ('+new Date(r.at).toLocaleString('es-EC',{dateStyle:'short',timeStyle:'short'})+').';
+  $('offl').style.display='block';return true;
+}
+$('bClear').onclick=()=>{stopNav();lines.forEach(l=>map.removeLayer(l));lines=[];trips=[];if(destMk)map.removeLayer(destMk);destMk=null;dest=null;origin=null;
+  $('alts').innerHTML='';$('steps').innerHTML='';$('acts').hidden=true;$('offl').style.display='none';$('title').textContent='Rutas en moto';
+  $('sub').textContent='Busca un destino o toca el mapa para fijarlo.';save({route:null});sheetH()};
+
+// ---------- Navegación giro a giro ----------
+const R=6371000,rad=Math.PI/180;
+function xy(p,ref){return[(p[1]-ref[1])*rad*R*Math.cos(ref[0]*rad),(p[0]-ref[0])*rad*R]}
+function nearest(p,shape,from){ // índice de segmento más cercano y distancia en metros
+  let best=1e12,bi=from;const lo=Math.max(0,from-30),hi=Math.min(shape.length-1,from+400);
+  for(let i=lo;i<hi;i++){const a=xy(shape[i],p),b=xy(shape[i+1],p),dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;
+    let u=L2?-(a[0]*dx+a[1]*dy)/L2:0;u=Math.max(0,Math.min(1,u));const x=a[0]+u*dx,y=a[1]+u*dy,d=Math.hypot(x,y);if(d<best){best=d;bi=i}}
+  return[bi,best]}
+function distAlong(shape,i0,p,i1){let d=0,prev=p;for(let i=i0+1;i<=i1&&i<shape.length;i++){const a=xy(shape[i],prev);d+=Math.hypot(a[0],a[1]);prev=shape[i]}return d}
+let segIdx=0;
+function say(t){if(!$('oVoice').checked||!window.speechSynthesis||t===lastSpoken)return;lastSpoken=t;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=1;speechSynthesis.speak(u)}catch(e){}}
+function follow(p){
+  const t=trips[sel];if(!t)return;
+  const pos=me;map.setView(pos,Math.max(map.getZoom(),16),{animate:true});
+  const [i,d]=nearest(pos,t.shape,segIdx);segIdx=i;
+  const box=$('nav');
+  if(d>(p.coords.accuracy||20)+50){offCount++;if(offCount>=3){box.classList.add('off');$('nIns').textContent='Fuera de la ruta';$('nNext').textContent=navigator.onLine?'Recalculando…':'Sin conexión: regresa a la línea amarilla';$('nDist').textContent=Math.round(d)+' m';
+      say('Fuera de la ruta');if(navigator.onLine&&offCount===3){segIdx=0;route().then(()=>{offCount=0;segIdx=0})}return}}
+  else{offCount=0;box.classList.remove('off')}
+  let k=t.man.findIndex(m=>m.i>i);if(k<0)k=t.man.length-1;
+  const m=t.man[k],dm=distAlong(t.shape,i,pos,m.i);
+  $('nDist').textContent=fmtD(dm/1000);$('nIns').textContent=m.t;$('nNext').textContent=t.man[k+1]?'Luego: '+t.man[k+1].t:'';
+  document.querySelectorAll('#steps li.cur').forEach(e=>e.classList.remove('cur'));const li=$('m'+k);if(li){li.classList.add('cur');li.scrollIntoView({block:'nearest'})}
+  if(dm<400&&dm>150)say('En '+(Math.round(dm/50)*50)+' metros, '+m.v);
+  else if(dm<=80)say(m.v);
+  if(k===t.man.length-1&&dm<30){say('Has llegado a tu destino');stopNav()}
+}
+async function startNav(){
+  if(!trips.length)return;nav=true;segIdx=0;offCount=0;startGPS();
+  $('nav').style.display='flex';$('bGo').textContent='■ Detener';$('steps').style.display='none';sheetH();
+  try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  if(me)follow({coords:{accuracy:20}});else toast('Esperando señal GPS…');
+  say('Iniciando ruta hacia '+(st.destName||'tu destino'));
+}
+function stopNav(){nav=false;$('nav').style.display='none';$('bGo').textContent='▶ Iniciar navegación';$('steps').style.display='';try{wake?.release()}catch(e){}wake=null;sheetH()}
+$('bGo').onclick=()=>nav?stopNav():startNav();
+document.addEventListener('visibilitychange',async()=>{if(nav&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
+
+// ---------- Sin conexión ----------
+window.addEventListener('offline',()=>{toast('Sin conexión. La ruta guardada y el GPS siguen funcionando.',4000)});
+window.addEventListener('online',()=>{$('offl').style.display='none';toast('Conexión recuperada')});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(st.route)restore();
+sheetH();
+}
+</script>
+</body>
+</html>
