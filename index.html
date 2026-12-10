@@ -139,11 +139,24 @@ function onPos(p){
   if(!meMk)meMk=L.marker(me,{icon:meIcon,zIndexOffset:1000}).addTo(map);else meMk.setLatLng(me);
   if(nav)follow(p);
 }
-function onErr(e){toast(e.code===1?'Permiso de ubicación negado. Actívalo en el navegador o toca el mapa para elegir el origen.':'No se obtiene señal GPS todavía.',5000)}
+let gpsErr=null,centerNext=false;
+function onErr(e){gpsErr=e;
+  const t=e.code===1?'Ubicación bloqueada. En el iPhone: Ajustes > Privacidad y seguridad > Localización: actívala y en "Sitios web de Safari" elige "Mientras se usa". Luego recarga la página.'
+    :e.code===3?'El GPS tarda en responder. Sal a un lugar abierto y vuelve a tocar ◎.'
+    :'El celular no da la ubicación ('+(e.message||'sin señal')+'). Revisa que la Localización esté activada.';
+  toast(t,8000);
+  if(e.code===1&&watch!=null){navigator.geolocation.clearWatch(watch);watch=null}}
 function startGPS(){if(!navigator.geolocation){toast('Este navegador no da ubicación.');return}
-  if(watch==null)watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}
+  if(!window.isSecureContext){toast('La ubicación solo funciona en una dirección https.');return}
+  if(watch==null)watch=navigator.geolocation.watchPosition(p=>{gpsErr=null;onPos(p);if(centerNext){centerNext=false;map.setView(me,Math.max(map.getZoom(),16))}},onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000})}
 startGPS();
-$('bLoc').onclick=()=>{startGPS();if(me)map.setView(me,Math.max(map.getZoom(),15));else toast('Buscando tu ubicación…')};
+$('bLoc').onclick=()=>{
+  if(me){map.setView(me,Math.max(map.getZoom(),16));return}
+  centerNext=true;toast('Buscando tu ubicación…',6000);
+  if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
+  // pedirla de nuevo desde el toque: iPhone a veces solo pregunta así
+  navigator.geolocation.getCurrentPosition(p=>{gpsErr=null;onPos(p);centerNext=false;map.setView(me,16)},onErr,{enableHighAccuracy:false,maximumAge:60000,timeout:15000});
+  startGPS()};
 $('bFit').onclick=()=>{if(lines[sel])map.fitBounds(lines[sel].getBounds(),{padding:[40,40]})};
 
 // ---------- Búsqueda ----------
